@@ -18,9 +18,13 @@ on:
         type: string
         default: dev
       rocm_version:
-        description: ROCm (TheRock) wheel version from stable.repo.amd.com/rocm/whl-next
+        description: ROCm (TheRock) wheel version (10.2.0 = newest stable; for a nightly use its exact dev version plus the nightly index below)
         type: string
-        default: '10.0.0'
+        default: '10.2.0'
+      index_url:
+        description: Wheel index (stable default; nightly is https://nightly.repo.amd.com/rocm/whl-next/)
+        type: string
+        default: https://stable.repo.amd.com/rocm/whl-next/
 
 permissions:
   contents: read
@@ -31,6 +35,7 @@ jobs:
     timeout-minutes: 360
     env:
       ROCM_VERSION: ${{ inputs.rocm_version }}
+      ROCM_INDEX_URL: ${{ inputs.index_url }}
       RELEASE_VERSION: ${{ inputs.version }}
       SOURCE_REPOSITORY: ${{ github.repository }}
       GPU_TARGETS: gfx900

@@ -57,7 +57,7 @@ def main():
                 raise RuntimeError(f'{name} failed: {process.returncode}; see {log.name}')
 
     run([sys.executable, '-m', 'pip', 'install', '--no-cache-dir', '--index-url',
-         'https://stable.repo.amd.com/rocm/whl-next/',
+         os.environ.get('ROCM_INDEX_URL') or 'https://stable.repo.amd.com/rocm/whl-next/',
          f'rocm[libraries,devel]=={rocm_version}'], 'install-rocm')
     run(['rocm-sdk', 'init'], 'init-rocm')
     rocm = Path(subprocess.check_output(['rocm-sdk', 'path', '--root'], text=True).strip())
