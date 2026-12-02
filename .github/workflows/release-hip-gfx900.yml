@@ -1,0 +1,75 @@
+name: HIP gfx900 (Vega / gfx90c APU) rocBLAS build
+
+# Manual build for Vega-class GPUs/APUs (gfx900, and gfx90c via
+# HSA_OVERRIDE_GFX_VERSION=9.0.0). Differences to release-hip.yml:
+#   * runs on a GitHub-hosted runner (the upstream job needs a self-hosted
+#     "strix-halo" DevLab runner that a fork does not have)
+#   * compiles ONLY for gfx900. gfx90c must NOT be a target: ggml classifies
+#     any AMD cc >= 0x908 as CDNA (MFMA), which gfx90c (0x90c) is not.
+#     With the override the runtime reports gfx900 and picks these kernels.
+#   * hipBLAS/rocBLAS only (-DGGML_HIP_HIPBLASLT=OFF): hipBLASLt has no
+#     gfx900 kernels.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version string used in the archive name
+        type: string
+        default: dev
+      rocm_version:
+        description: ROCm (TheRock) wheel version from stable.repo.amd.com/rocm/whl-next
+        type: string
+        default: '10.0.0'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      ROCM_VERSION: ${{ inputs.rocm_version }}
+      RELEASE_VERSION: ${{ inputs.version }}
+      SOURCE_REPOSITORY: ${{ github.repository }}
+      GPU_TARGETS: gfx900
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build dependencies
+        run: |
+          python -m pip install ninja patchelf
+          sudo apt-get update
+          sudo apt-get install -y ccache
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: hip-gfx900-${{ runner.os }}-rocm${{ inputs.rocm_version }}-${{ github.sha }}
+          restore-keys: hip-gfx900-${{ runner.os }}-rocm${{ inputs.rocm_version }}-
+      - name: Build and package (rocBLAS, gfx900)
+        run: python source/scripts/ci/build_hip_release.py --source source --output dist --rocblas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hip-gfx900-build-logs
+          path: dist/logs/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hip-gfx900-rocblas
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
